@@ -33,6 +33,20 @@ npm start
 
 OpenAI 直连超时时，可在 `.env` 设置 `OPENAI_PROXY_URL=http://127.0.0.1:7890`，将地址替换为本机已启用的 HTTP 或 HTTPS 代理，再重启服务。该配置只用于 OpenAI 请求。
 
+### 通过 OpenAI 兼容网关生成语音
+
+如果网关提供兼容 OpenAI Speech API 的语音接口，在服务器的 `.env` 配置下列变量并重启。
+
+```dotenv
+OPENAI_BASE_URL=https://api.example.com/v1
+OPENAI_API_KEY=网关签发的Key
+OPENAI_TTS_MODEL=gpt-4o-mini-tts
+```
+
+将地址和模型换成网关实际提供的值。Base URL 会补上 `/audio/speech`。如果网关提供了其他语音路径，填写完整的 `OPENAI_TTS_URL`。可通过 `OPENAI_TTS_VOICE` 指定默认音色。网关地址优先于 `OPENAI_TTS_TUNNEL_URL`。
+
+拾声向语音接口发送 OpenAI Speech API 格式的 JSON，包括 `model`、`input`、`voice`、`speed` 和 `response_format: "mp3"`。网关需要支持该请求并返回音频。如果只能访问聊天或模型列表，需要在网关侧确认可用的语音路由。[OpenAI Speech API](https://developers.openai.com/api/reference/resources/audio/subresources/speech/methods/create)
+
 使用云端引擎时，文本会发送给所选服务。页面标注生成的语音由 AI 合成。
 
 使用 ElevenLabs 朗读含汉字的文本时，网页和接口会自动使用 `ELEVENLABS_MANDARIN_VOICE_ID`。请选择支持 Eleven v4、标注为标准普通话（Standard Mandarin）的音色。语言由 ElevenLabs 根据文本识别，适用于中英混排文本。[语言与口音](https://elevenlabs.io/docs/help-center/product/core-capabilities/text-to-speech/how-do-i-select-the-language-and-accent)

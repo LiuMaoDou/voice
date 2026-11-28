@@ -9,7 +9,11 @@ import { createPasswordAccess } from './auth.mjs';
 const port = Number(process.env.PORT || 4173);
 const openaiKey = process.env.OPENAI_API_KEY?.trim();
 const openaiProxyUrl = process.env.OPENAI_PROXY_URL?.trim();
-const openaiTunnelUrl = process.env.OPENAI_TTS_TUNNEL_URL?.trim();
+const openaiBaseUrl = process.env.OPENAI_BASE_URL?.trim();
+const openaiTtsUrl = process.env.OPENAI_TTS_URL?.trim();
+const openaiGatewayConfigured = Boolean(openaiTtsUrl || openaiBaseUrl);
+const openaiTunnelUrl = openaiGatewayConfigured ? '' : process.env.OPENAI_TTS_TUNNEL_URL?.trim();
+const openaiModel = process.env.OPENAI_TTS_MODEL?.trim() || 'gpt-4o-mini-tts';
 const publicOrigin = process.env.VOICE_PUBLIC_ORIGIN?.trim();
 const voicePassword = process.env.VOICE_PASSWORD?.trim();
 const tunnelPassword = process.env.OPENAI_TTS_TUNNEL_PASSWORD?.trim() || voicePassword;
@@ -19,6 +23,30 @@ const elevenlabsCustomVoice = process.env.ELEVENLABS_VOICE_ID?.trim();
 const elevenlabsMandarinVoice = process.env.ELEVENLABS_MANDARIN_VOICE_ID?.trim();
 const george = 'JBFqnCBsd6RMkjVDRZzb';
 
+function openaiSpeechUrl() {
+  const value = openaiTtsUrl || openaiBaseUrl;
+  if (!value) return 'https://api.openai.com/v1/audio/speech';
+  try {
+    const address = new URL(value);
+    if (!['https:', 'http:'].includes(address.protocol) || address.username || address.password || address.hash) {
+      return null;
+    }
+    if (!openaiTtsUrl) {
+      if (address.search) return null;
+      const basePath = address.pathname.replace(/\/+$/, '');
+      if (!basePath.endsWith('/audio/speech')) {
+        address.pathname = (basePath || '/v1') + '/audio/speech';
+      } else {
+        address.pathname = basePath;
+      }
+    }
+    return address.href;
+  } catch {
+    return null;
+  }
+}
+
+const openaiEndpoint = openaiSpeechUrl();
 const publicAddress = publicOrigin ? new URL(publicOrigin) : null;
 if (publicAddress && (publicAddress.protocol !== 'https:' || publicOrigin !== publicAddress.origin)) {
   throw new Error('VOICE_PUBLIC_ORIGIN 必须是完整的 HTTPS 来源（不含路径或末尾斜杠）。');
@@ -44,14 +72,21 @@ if (!tunnelAddress && openaiProxyUrl) {
   }
 }
 
+const legacyOpenaiVoices = ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'];
+const miniTts = /^gpt-4o-mini-tts(?:-|$)/.test(openaiModel);
+const supportedOpenaiVoices = tunnelAddress || miniTts
+  ? ['marin', 'cedar', 'coral', 'nova']
+  : legacyOpenaiVoices;
+const openaiDefaultVoice = (tunnelAddress ? '' : process.env.OPENAI_TTS_VOICE?.trim()) || supportedOpenaiVoices[0];
+
 const providers = new Map([
   ['openai', {
     name: 'OpenAI',
     key: openaiKey,
     available: Boolean(tunnelAddress || openaiKey),
     keyName: 'OPENAI_API_KEY',
-    defaultVoice: 'marin',
-    voices: new Set(['marin', 'cedar', 'coral', 'nova']),
+    defaultVoice: openaiDefaultVoice,
+    voices: new Set([openaiDefaultVoice, ...supportedOpenaiVoices]),
     speedRange: [0.5, 1.5],
     dispatcher: openaiProxy,
     request(key, text, voice, speed) {
@@ -69,10 +104,13 @@ const providers = new Map([
       if (openaiProxyUrl && !openaiProxy) {
         return { configurationError: 'OPENAI_PROXY_URL 必须是有效的 HTTP 或 HTTPS 代理地址。' };
       }
+      if (!openaiEndpoint) {
+        return { configurationError: '请检查 OPENAI_TTS_URL 或 OPENAI_BASE_URL 是否为有效的接口地址。' };
+      }
       return {
-        url: 'https://api.openai.com/v1/audio/speech',
+        url: openaiEndpoint,
         authorization: { Authorization: 'Bearer ' + key },
-        payload: { model: 'gpt-4o-mini-tts', input: text, voice, speed, response_format: 'mp3' },
+        payload: { model: openaiModel, input: text, voice, speed, response_format: 'mp3' },
       };
     },
   }],
@@ -285,6 +323,9 @@ async function speech(request, response) {
       if (result.status === 429) {
         return fail(response, 429, provider.name + ' 请求过于频繁，请稍后重试。');
       }
+      if (engine === 'openai' && openaiGatewayConfigured && result.status === 404) {
+        return fail(response, 422, '网关找不到该语音接口或模型，请检查 TTS 路径和模型 ID。');
+      }
       if ([400, 404, 422].includes(result.status)) {
         return fail(response, 422, provider.name + ' 无法生成语音，请检查音色、模型权限或文本长度。');
       }
@@ -344,6 +385,7 @@ const server = createServer(async (request, response) => {
     if (pathname === '/api/config' && request.method === 'GET') {
       return json(response, 200, {
         openaiAvailable: providers.get('openai').available,
+        openaiVoices: Array.from(providers.get('openai').voices),
         elevenlabsAvailable: Boolean(elevenlabsKey),
         elevenlabsCustomVoice: Boolean(elevenlabsCustomVoice),
         elevenlabsMandarinAvailable: Boolean(elevenlabsMandarinVoice),

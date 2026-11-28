@@ -130,7 +130,7 @@ function refreshVoiceChoices() {
   if (configuration.elevenlabsCustomVoice) elevenlabsVoices.unshift(['default', '项目默认音色']);
   const choices = {
     browser: browserLanguages,
-    openai: openaiVoices,
+    openai: configuration.openaiVoices?.map(name => [name, name[0].toUpperCase() + name.slice(1)]) || openaiVoices,
     elevenlabs: elevenlabsVoices,
     mandarin: [['default', '标准普通话 · Eleven v4']],
   };
