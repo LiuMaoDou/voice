@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="输入文字，选择声音和语速，即可朗读。">
+  <meta name="color-scheme" content="light dark">
+  <title>拾声 · 文字朗读</title>
+  <link rel="icon" href="/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell header-inner">
+      <a class="brand" href="/"><img class="brand-mark" src="/logo.png" width="36" height="36" alt="">拾声</a>
+      <button type="button" id="theme" class="theme-trigger" aria-label="切换界面主题">
+        <!-- Lucide theme icons. See LICENSE-lucide.txt. -->
+        <svg class="theme-icon" data-theme-icon="system" viewBox="0 0 24 24" aria-hidden="true">
+          <rect width="20" height="14" x="2" y="3" rx="2"/>
+          <line x1="8" x2="16" y1="21" y2="21"/>
+          <line x1="12" x2="12" y1="17" y2="21"/>
+        </svg>
+        <svg class="theme-icon" data-theme-icon="light" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2"/>
+          <path d="M12 20v2"/>
+          <path d="m4.93 4.93 1.41 1.41"/>
+          <path d="m17.66 17.66 1.41 1.41"/>
+          <path d="M2 12h2"/>
+          <path d="M20 12h2"/>
+          <path d="m6.34 17.66-1.41 1.41"/>
+          <path d="m19.07 4.93-1.41 1.41"/>
+        </svg>
+        <svg class="theme-icon" data-theme-icon="dark" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+  <main class="shell" aria-label="文字朗读">
+    <form id="reader" class="studio">
+      <div class="editor">
+        <div class="paper">
+          <textarea id="text" name="text" aria-label="朗读文本" maxlength="2000" placeholder="双击此处粘贴剪贴板文字" spellcheck="false" required></textarea>
+          <div class="counter"><output id="count" for="text"></output><span> / 2,000</span></div>
+        </div>
+      </div>
+      <div class="transport">
+        <div class="transport-status">
+          <span class="status-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <div class="transport-copy">
+            <p id="status" role="status">准备就绪</p>
+            <p id="status-detail" hidden></p>
+          </div>
+        </div>
+        <div class="transport-actions">
+          <a id="download" class="secondary" download="speech.mp3" hidden>下载 MP3</a>
+          <button type="button" id="stop" class="secondary" hidden>停止</button>
+          <div class="play-actions">
+            <button type="submit" id="play" class="primary" aria-keyshortcuts="Meta+Enter Control+Enter"><span class="symbol" aria-hidden="true"></span><span id="play-label">开始朗读</span></button>
+            <button type="button" id="clear" class="secondary">清空</button>
+          </div>
+        </div>
+      </div>
+      <details class="settings">
+        <summary><span>引擎设置</span><span id="settings-caption">浏览器语音</span></summary>
+        <div class="settings-fields">
+          <div class="field">
+            <label for="engine">语音引擎</label>
+            <select id="engine">
+              <option value="browser">浏览器语音</option>
+              <option value="openai" id="openai-option" disabled>OpenAI</option>
+              <option value="elevenlabs" id="elevenlabs-option" disabled>ElevenLabs</option>
+            </select>
+          </div>
+          <div class="field">
+            <label id="voice-label" for="voice">朗读语言</label>
+            <select id="voice"></select>
+          </div>
+          <div class="field">
+            <div class="speed-heading"><label for="speed">语速</label><output id="speed-value" for="speed">1.0×</output></div>
+            <input id="speed" type="range" min="0.5" max="1.5" step="0.1" value="1">
+          </div>
+          <p class="engine-note" id="engine-note" hidden></p>
+        </div>
+      </details>
+    </form>
+    <div class="character-scene">
+      <img class="character-lineup" src="/character-lineup.webp" width="2120" height="540" alt="">
+    </div>
+    <audio id="audio" preload="none" hidden></audio>
+  </main>
+</body>
+</html>
